@@ -1,0 +1,6 @@
+{
+  "name": "Campaign Volunteer Hub",
+  "description": "A comprehensive mobile application prototype for campaign volunteers to register, track events, manage tasks, and report incidents.",
+  "requestFramePermissions": ["geolocation", "camera"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
