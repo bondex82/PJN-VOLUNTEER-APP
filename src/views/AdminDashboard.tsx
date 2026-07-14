@@ -16,7 +16,8 @@ import {
   Filter,
   X,
   Trash2,
-  Edit2
+  Edit2,
+  Menu
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -47,6 +48,7 @@ export default function AdminDashboard({
   campaignConfig, onUpdateConfig, onAddNotification, onUpdateNotification, onDeleteNotification, onAddEvent, onUpdateEvent, onDeleteEvent, onAddTask, onUpdateTask, onDeleteTask, onToggleTask, onResolveIncident, onDeleteIncident, onLogout 
 }: AdminDashboardProps) {
   const [activeTab, setActiveTab] = useState('overview');
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
   // Form states
   const [notifForm, setNotifForm] = useState({ title: '', message: '', type: 'Message' as Notification['type'] });
@@ -56,6 +58,27 @@ export default function AdminDashboard({
   const [taskForm, setTaskForm] = useState({ title: '', description: '', type: 'Sensitization' as Task['type'], dueDate: '', assignedTo: 'All', assignedToType: 'All' as Task['assignedToType'] });
   const [editingTaskId, setEditingTaskId] = useState<string | null>(null);
   const [configForm, setConfigForm] = useState<CampaignConfig>(campaignConfig);
+
+  // Sync config form with state loaded from firebase
+  React.useEffect(() => {
+    setConfigForm(campaignConfig);
+  }, [campaignConfig]);
+
+  // Custom toast and confirm states to bypass sandboxed iframe alert/confirm limitations
+  const [toast, setToast] = useState<{ message: string; type: 'success' | 'error' | 'info' } | null>(null);
+  const [confirmDialog, setConfirmDialog] = useState<{
+    isOpen: boolean;
+    title: string;
+    message: string;
+    onConfirm: () => void;
+  } | null>(null);
+
+  React.useEffect(() => {
+    if (toast) {
+      const timer = setTimeout(() => setToast(null), 4000);
+      return () => clearTimeout(timer);
+    }
+  }, [toast]);
 
   // Volunteer filter states
   const [volQuery, setVolQuery] = useState('');
@@ -140,7 +163,7 @@ export default function AdminDashboard({
       onUpdateNotification(editingNotificationId, {
         ...notifForm,
       });
-      alert('Notification updated successfully!');
+      setToast({ message: 'Notification updated successfully!', type: 'success' });
       setEditingNotificationId(null);
     } else {
       onAddNotification({
@@ -148,7 +171,7 @@ export default function AdminDashboard({
         date: new Date().toISOString(),
         read: false
       });
-      alert('Notification sent to all volunteers!');
+      setToast({ message: 'Notification sent to all volunteers!', type: 'success' });
     }
     setNotifForm({ title: '', message: '', type: 'Message' });
   };
@@ -171,14 +194,14 @@ export default function AdminDashboard({
 
     if (editingEventId) {
       onUpdateEvent(editingEventId, eventPayload);
-      alert('Event updated successfully!');
+      setToast({ message: 'Event updated successfully!', type: 'success' });
       setEditingEventId(null);
     } else {
       onAddEvent({
         ...eventPayload,
         rsvp: false
       });
-      alert('Event published successfully!');
+      setToast({ message: 'Event published successfully!', type: 'success' });
     }
     setEventForm({ title: '', type: 'Rally', date: '', location: '' });
   };
@@ -217,14 +240,14 @@ export default function AdminDashboard({
 
     if (editingTaskId) {
       onUpdateTask(editingTaskId, taskPayload);
-      alert('Task updated successfully!');
+      setToast({ message: 'Task updated successfully!', type: 'success' });
       setEditingTaskId(null);
     } else {
       onAddTask({
         ...taskPayload,
         status: 'Pending'
       });
-      alert('Task assigned to volunteers!');
+      setToast({ message: 'Task assigned to volunteers!', type: 'success' });
     }
     setTaskForm({ title: '', description: '', type: 'Sensitization', dueDate: '', assignedTo: 'All', assignedToType: 'All' });
   };
@@ -266,9 +289,36 @@ export default function AdminDashboard({
   ];
 
   return (
-    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row w-full">
-      {/* Sidebar */}
-      <aside className="w-full md:w-64 bg-slate-900 text-white flex flex-col shadow-xl z-20">
+    <div className="min-h-screen bg-gray-50 flex flex-col md:flex-row w-full relative">
+      
+      {/* Mobile Top Header */}
+      <div className="md:hidden flex items-center justify-between bg-slate-900 text-white px-5 py-4 border-b border-slate-800 sticky top-0 z-30 shadow-md">
+        <div className="flex items-center gap-3">
+          <button 
+            onClick={() => setIsMobileMenuOpen(true)}
+            className="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl transition-all active:scale-95"
+            aria-label="Open Admin Menu"
+          >
+            <Menu size={22} />
+          </button>
+          <div>
+            <h1 className="text-sm font-bold tracking-tight text-white flex items-center">
+              Campaign HQ
+            </h1>
+            <p className="text-[10px] text-blue-400 uppercase tracking-widest font-bold">Admin Portal</p>
+          </div>
+        </div>
+        <button 
+          onClick={onLogout} 
+          className="p-2 bg-slate-800 hover:bg-slate-700 rounded-xl transition-all text-slate-400 hover:text-white"
+          title="Sign Out"
+        >
+          <LogOut size={18} />
+        </button>
+      </div>
+
+      {/* Static Desktop Sidebar */}
+      <aside className="hidden md:flex md:w-64 bg-slate-900 text-white flex-col shadow-xl z-20 shrink-0">
         <div className="p-6 border-b border-slate-800">
           <h1 className="text-xl font-bold tracking-tight text-white flex items-center">
             <span className="bg-blue-600 p-1.5 rounded-lg mr-3 shadow-sm">
@@ -310,6 +360,80 @@ export default function AdminDashboard({
           </button>
         </div>
       </aside>
+
+      {/* Mobile Drawer Backdrop */}
+      {isMobileMenuOpen && (
+        <div 
+          className="md:hidden fixed inset-0 bg-black/60 backdrop-blur-sm z-50 transition-opacity duration-300"
+          onClick={() => setIsMobileMenuOpen(false)}
+        />
+      )}
+
+      {/* Mobile Drawer Panel */}
+      <div className={`md:hidden fixed top-0 left-0 h-full w-[280px] bg-slate-900 text-white shadow-2xl z-50 flex flex-col justify-between transition-transform duration-300 ease-out transform ${
+        isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+      }`}>
+        <div>
+          <div className="p-6 border-b border-slate-800 relative flex items-center justify-between">
+            <div>
+              <h1 className="text-lg font-bold tracking-tight text-white flex items-center">
+                <span className="bg-blue-600 p-1.5 rounded-lg mr-2.5 shadow-sm">
+                  <Users size={16} className="text-white" />
+                </span>
+                Campaign HQ
+              </h1>
+              <p className="text-slate-400 text-[10px] mt-1.5 uppercase tracking-widest font-bold">Admin Portal</p>
+            </div>
+            <button 
+              onClick={() => setIsMobileMenuOpen(false)}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+              title="Close menu"
+            >
+              <X size={18} />
+            </button>
+          </div>
+
+          <nav className="py-6 space-y-1 px-3">
+            {tabs.map((tab) => {
+              const Icon = tab.icon;
+              const isActive = activeTab === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  onClick={() => {
+                    setActiveTab(tab.id);
+                    setIsMobileMenuOpen(false);
+                  }}
+                  className={`w-full flex items-center px-4 py-3 text-sm font-medium rounded-xl transition-all ${
+                    isActive 
+                      ? 'bg-blue-600 text-white shadow-md' 
+                      : 'text-slate-300 hover:bg-slate-800 hover:text-white'
+                  }`}
+                >
+                  <Icon size={18} className="mr-3" />
+                  {tab.label}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        <div className="p-4 border-t border-slate-800 bg-slate-950/20">
+          <button 
+            onClick={() => {
+              setIsMobileMenuOpen(false);
+              onLogout();
+            }}
+            className="w-full flex items-center px-4 py-3 text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors"
+          >
+            <LogOut size={18} className="mr-3" />
+            Sign Out
+          </button>
+          <div className="text-[9px] text-slate-500 font-semibold text-center mt-4">
+            🛡️ HQ Command Panel
+          </div>
+        </div>
+      </div>
 
       {/* Main Content */}
       <main className="flex-1 p-6 md:p-10 overflow-y-auto w-full max-w-7xl mx-auto h-screen">
@@ -665,9 +789,16 @@ export default function AdminDashboard({
                             {/* Delete Button */}
                             <button
                               onClick={() => {
-                                if (window.confirm('Are you sure you want to delete this broadcast notification?')) {
-                                  onDeleteNotification(note.id);
-                                }
+                                setConfirmDialog({
+                                  isOpen: true,
+                                  title: 'Delete Broadcast Notification',
+                                  message: `Are you sure you want to delete the broadcast message: "${note.title}"?`,
+                                  onConfirm: () => {
+                                    onDeleteNotification(note.id);
+                                    setConfirmDialog(null);
+                                    setToast({ message: 'Broadcast notification deleted.', type: 'success' });
+                                  }
+                                });
                               }}
                               className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all border border-transparent hover:border-red-100"
                               title="Delete Broadcast"
@@ -812,9 +943,16 @@ export default function AdminDashboard({
                             {/* Delete Button */}
                             <button
                               onClick={() => {
-                                if (window.confirm(`Are you sure you want to delete the event: "${event.title}"?`)) {
-                                  onDeleteEvent(event.id);
-                                }
+                                setConfirmDialog({
+                                  isOpen: true,
+                                  title: 'Delete Event',
+                                  message: `Are you sure you want to delete the campaign event: "${event.title}"?`,
+                                  onConfirm: () => {
+                                    onDeleteEvent(event.id);
+                                    setConfirmDialog(null);
+                                    setToast({ message: 'Campaign event deleted.', type: 'success' });
+                                  }
+                                });
                               }}
                               className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all border border-transparent hover:border-red-100"
                               title="Delete Event"
@@ -1151,9 +1289,16 @@ export default function AdminDashboard({
                             {/* Delete Button */}
                             <button
                               onClick={() => {
-                                if (window.confirm(`Are you sure you want to delete this task: "${t.title}"?`)) {
-                                  onDeleteTask(t.id);
-                                }
+                                setConfirmDialog({
+                                  isOpen: true,
+                                  title: 'Delete Task',
+                                  message: `Are you sure you want to delete this task: "${t.title}"?`,
+                                  onConfirm: () => {
+                                    onDeleteTask(t.id);
+                                    setConfirmDialog(null);
+                                    setToast({ message: 'Campaign task deleted.', type: 'success' });
+                                  }
+                                });
                               }}
                               className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all border border-transparent hover:border-red-100"
                               title="Delete Task"
@@ -1237,9 +1382,16 @@ export default function AdminDashboard({
                           {/* Delete Button */}
                           <button
                             onClick={() => {
-                              if (window.confirm('Are you sure you want to delete this incident report?')) {
-                                onDeleteIncident(incident.id);
-                              }
+                              setConfirmDialog({
+                                isOpen: true,
+                                title: 'Delete Incident',
+                                message: 'Are you sure you want to delete this incident report?',
+                                onConfirm: () => {
+                                  onDeleteIncident(incident.id);
+                                  setConfirmDialog(null);
+                                  setToast({ message: 'Incident report deleted.', type: 'success' });
+                                }
+                              });
                             }}
                             className="p-2 text-gray-400 hover:text-red-600 hover:bg-red-50 rounded-xl transition-all border border-transparent hover:border-red-100"
                             title="Delete Incident"
@@ -1263,7 +1415,7 @@ export default function AdminDashboard({
               onSubmit={(e) => {
                 e.preventDefault();
                 onUpdateConfig(configForm);
-                alert('Settings saved successfully!');
+                setToast({ message: 'Settings saved successfully!', type: 'success' });
               }} 
               className="bg-white p-8 rounded-3xl shadow-sm border border-gray-100 space-y-6"
             >
@@ -1289,6 +1441,19 @@ export default function AdminDashboard({
                   className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none" 
                   placeholder="E.g. A Better Future For All" 
                 />
+              </div>
+
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-2">Aspirant's Welcome & Appreciation Message</label>
+                <textarea 
+                  required
+                  rows={4}
+                  value={configForm.candidateMessage || ''}
+                  onChange={e => setConfigForm({...configForm, candidateMessage: e.target.value})}
+                  className="w-full border border-gray-300 rounded-xl px-4 py-3 focus:ring-2 focus:ring-blue-500 outline-none resize-none leading-relaxed text-sm" 
+                  placeholder="E.g. I want to express my deepest appreciation to every single one of you..." 
+                />
+                <p className="text-xs text-gray-500 mt-1">This message will be shown to all volunteers as a warm welcome/appreciation note on their main dashboard.</p>
               </div>
 
               <div>
@@ -1338,6 +1503,52 @@ export default function AdminDashboard({
         )}
 
       </main>
+
+      {/* Custom Confirmation Dialog Modal */}
+      {confirmDialog && confirmDialog.isOpen && (
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
+          <div className="fixed inset-0 bg-black/60 backdrop-blur-sm animate-in fade-in duration-200" onClick={() => setConfirmDialog(null)} />
+          <div className="bg-white rounded-3xl p-6 shadow-2xl relative max-w-md w-full border border-gray-100 animate-in fade-in zoom-in-95 duration-200">
+            <h3 className="text-lg font-bold text-gray-900 mb-2">{confirmDialog.title}</h3>
+            <p className="text-sm text-gray-500 mb-6 leading-relaxed">{confirmDialog.message}</p>
+            <div className="flex justify-end gap-3">
+              <button
+                onClick={() => setConfirmDialog(null)}
+                className="px-4 py-2.5 rounded-xl border border-gray-200 text-sm font-semibold text-gray-600 hover:bg-gray-50 transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  confirmDialog.onConfirm();
+                }}
+                className="px-5 py-2.5 rounded-xl bg-red-600 text-white text-sm font-semibold hover:bg-red-700 transition-colors shadow-lg shadow-red-900/15"
+              >
+                Confirm Delete
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Custom Toast Alert notification */}
+      {toast && (
+        <div className="fixed bottom-6 right-6 z-[100] animate-in fade-in slide-in-from-bottom-5 duration-300">
+          <div className="bg-slate-900 text-white rounded-2xl px-5 py-4 shadow-2xl flex items-center gap-3 border border-slate-800">
+            <span className="text-emerald-400 text-base font-bold bg-emerald-500/10 w-6 h-6 rounded-full flex items-center justify-center">✓</span>
+            <div>
+              <p className="text-sm font-bold text-white">{toast.message}</p>
+            </div>
+            <button 
+              onClick={() => setToast(null)}
+              className="ml-3 text-slate-400 hover:text-white text-xs font-semibold hover:underline"
+            >
+              Dismiss
+            </button>
+          </div>
+        </div>
+      )}
+
     </div>
   );
 }

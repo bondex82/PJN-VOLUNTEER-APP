@@ -1,17 +1,20 @@
 import React from 'react';
-import { User, Notification, Task } from '../types';
-import { Bell, ChevronRight, CheckCircle2, Clock, Calendar, BarChart3, Megaphone, LogOut } from 'lucide-react';
+import { User, Notification, Task, Event, CampaignConfig } from '../types';
+import { Bell, ChevronRight, CheckCircle2, Clock, Calendar, BarChart3, Megaphone, LogOut, Menu, Heart } from 'lucide-react';
 
 interface DashboardProps {
   user: User;
   tasks: Task[];
   notifications: Notification[];
+  events: Event[];
+  campaignConfig: CampaignConfig;
   onNavigate: (view: string) => void;
   setShowNotifications: (show: boolean) => void;
   onLogout: () => void;
+  onOpenDrawer: () => void;
 }
 
-export default function Dashboard({ user, tasks, notifications, onNavigate, setShowNotifications, onLogout }: DashboardProps) {
+export default function Dashboard({ user, tasks, notifications, events, campaignConfig, onNavigate, setShowNotifications, onLogout, onOpenDrawer }: DashboardProps) {
   const pendingTasks = tasks.filter(t => t.status === 'Pending').length;
   const unreadCount = notifications.filter(n => !n.read).length;
 
@@ -20,16 +23,25 @@ export default function Dashboard({ user, tasks, notifications, onNavigate, setS
       {/* Header section */}
       <div className="bg-blue-700 px-6 pt-10 pb-8 text-white rounded-b-3xl shadow-sm relative">
         <div className="flex justify-between items-center mb-6">
-          <div>
-            <h2 className="text-blue-200 text-sm font-medium tracking-wide uppercase">Volunteer Portal</h2>
-            <h1 className="text-2xl font-bold mt-1">Hello, {user.fullName.split(' ')[0]}</h1>
+          <div className="flex items-center gap-3">
+            <button 
+              onClick={onOpenDrawer} 
+              className="p-2 bg-blue-600/50 hover:bg-blue-600 rounded-xl transition-all active:scale-95"
+              aria-label="Open menu"
+            >
+              <Menu size={24} />
+            </button>
+            <div>
+              <h2 className="text-blue-200 text-sm font-medium tracking-wide uppercase">Volunteer Portal</h2>
+              <h1 className="text-2xl font-bold mt-1">Hello, {user.fullName.split(' ')[0]}</h1>
+            </div>
           </div>
           <div className="flex gap-2">
-            <button onClick={onLogout} className="relative p-2 bg-blue-600/50 rounded-full hover:bg-blue-600 transition-colors">
-              <LogOut size={24} />
+            <button onClick={onLogout} className="relative p-2 bg-blue-600/50 rounded-full hover:bg-blue-600 transition-colors" title="Log out">
+              <LogOut size={20} />
             </button>
-            <button onClick={() => setShowNotifications(true)} className="relative p-2 bg-blue-600/50 rounded-full hover:bg-blue-600 transition-colors">
-              <Bell size={24} />
+            <button onClick={() => setShowNotifications(true)} className="relative p-2 bg-blue-600/50 rounded-full hover:bg-blue-600 transition-colors" title="Notifications">
+              <Bell size={20} />
               {unreadCount > 0 && (
                 <span className="absolute top-0 right-0 w-3.5 h-3.5 bg-red-500 border-2 border-blue-700 rounded-full"></span>
               )}
@@ -53,17 +65,48 @@ export default function Dashboard({ user, tasks, notifications, onNavigate, setS
 
       <div className="px-6 -mt-4 relative z-10 space-y-6">
         
-        {/* Announcements */}
-        <div className="bg-white rounded-2xl p-5 shadow-sm border border-gray-100">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="bg-amber-100 text-amber-600 p-2 rounded-lg">
-              <Megaphone size={20} />
+        {/* Aspirant's Welcome & Appreciation Note */}
+        <div className="bg-gradient-to-br from-blue-50 to-indigo-50/70 rounded-2xl p-5 shadow-sm border border-blue-100/50 relative overflow-hidden">
+          <div className="absolute top-0 right-0 w-24 h-24 bg-blue-100/30 rounded-full blur-2xl -mr-6 -mt-6"></div>
+          
+          <div className="flex gap-4 items-start relative z-10">
+            <div className="relative shrink-0">
+              <img 
+                src={campaignConfig.candidatePicture} 
+                alt={campaignConfig.candidateName}
+                referrerPolicy="no-referrer"
+                className="w-14 h-14 rounded-full object-cover border-2 border-blue-600 shadow-sm"
+              />
+              <span className="absolute -bottom-1 -right-1 bg-blue-600 text-white p-1 rounded-full text-[10px] w-5 h-5 flex items-center justify-center shadow-md">
+                <Heart size={10} fill="currentColor" />
+              </span>
             </div>
-            <h3 className="font-bold text-gray-900">Daily Briefing</h3>
+            <div className="flex-1">
+              <div className="flex items-center gap-1.5 mb-1">
+                <span className="text-[10px] bg-blue-600/10 text-blue-700 uppercase tracking-wider font-extrabold px-2 py-0.5 rounded-full">
+                  Aspirant's Message
+                </span>
+                <span className="text-[10px] bg-amber-100 text-amber-800 font-bold px-2 py-0.5 rounded-full">
+                  Appreciation
+                </span>
+              </div>
+              <h3 className="font-extrabold text-gray-900 text-base">
+                {campaignConfig.candidateName}
+              </h3>
+              <p className="text-[11px] text-gray-500 font-medium italic -mt-0.5 mb-2.5">
+                "{campaignConfig.campaignSlogan}"
+              </p>
+            </div>
           </div>
-          <p className="text-gray-600 text-sm leading-relaxed">
-            Welcome to the final phase of our campaign! We need all hands on deck for this weekend's massive mobilization drive across all wards.
-          </p>
+          
+          <div className="mt-4 bg-white/90 backdrop-blur-sm rounded-xl p-3.5 border border-blue-50/50 relative z-10 shadow-sm">
+            <p className="text-gray-700 text-xs leading-relaxed font-medium whitespace-pre-line">
+              {campaignConfig.candidateMessage || "I want to express my deepest appreciation to every single one of you. Your dedication in the wards, your door-to-door engagements, and your resilience are the true lifeblood of our campaign. Thank you for standing strong with me!"}
+            </p>
+            <div className="mt-2 text-right">
+              <span className="text-[10px] font-bold text-blue-700 uppercase tracking-widest">— {campaignConfig.candidateName}</span>
+            </div>
+          </div>
         </div>
 
         {/* Quick Stats Grid */}
@@ -85,7 +128,7 @@ export default function Dashboard({ user, tasks, notifications, onNavigate, setS
             <div className="w-12 h-12 bg-emerald-50 text-emerald-600 rounded-full flex items-center justify-center mb-3">
               <Calendar size={24} />
             </div>
-            <h4 className="text-2xl font-bold text-gray-900">2</h4>
+            <h4 className="text-2xl font-bold text-gray-900">{events.length}</h4>
             <p className="text-xs text-gray-500 uppercase tracking-wide font-medium mt-1">Upcoming Events</p>
           </div>
         </div>

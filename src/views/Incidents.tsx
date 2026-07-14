@@ -1,12 +1,13 @@
 import React, { useState, useRef } from 'react';
 import { Incident } from '../types';
-import { MapPin, Camera, AlertTriangle, Send, X } from 'lucide-react';
+import { MapPin, Camera, AlertTriangle, Send, X, Menu } from 'lucide-react';
 
 interface IncidentsProps {
   onSubmit: (incident: Omit<Incident, 'id' | 'date'>) => void;
+  onOpenDrawer: () => void;
 }
 
-export default function Incidents({ onSubmit }: IncidentsProps) {
+export default function Incidents({ onSubmit, onOpenDrawer }: IncidentsProps) {
   const [formData, setFormData] = useState({
     category: 'Logistics Issue',
     description: '',
@@ -50,11 +51,20 @@ export default function Incidents({ onSubmit }: IncidentsProps) {
 
   return (
     <div className="flex flex-col h-full bg-gray-50 overflow-y-auto pb-24">
-      <div className="bg-red-600 px-6 py-6 shadow-sm border-b border-red-700 sticky top-0 z-10">
-        <h1 className="text-2xl font-bold text-white flex items-center">
-          <AlertTriangle className="mr-2" /> Report Incident
-        </h1>
-        <p className="text-red-100 text-sm mt-1">Quickly escalate field issues to HQ.</p>
+      <div className="bg-red-600 px-6 py-5 shadow-sm border-b border-red-700 sticky top-0 z-10 flex items-center gap-3">
+        <button 
+          onClick={onOpenDrawer} 
+          className="p-2 hover:bg-red-700 text-white rounded-xl transition-all active:scale-95"
+          aria-label="Open menu"
+        >
+          <Menu size={24} />
+        </button>
+        <div>
+          <h1 className="text-xl font-bold text-white flex items-center leading-none">
+            <AlertTriangle size={20} className="mr-2" /> Report Incident
+          </h1>
+          <p className="text-red-100 text-xs mt-1">Quickly escalate field issues to HQ.</p>
+        </div>
       </div>
 
       <div className="p-6">

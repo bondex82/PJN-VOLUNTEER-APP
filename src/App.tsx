@@ -6,21 +6,33 @@ import Tasks from './views/Tasks';
 import Incidents from './views/Incidents';
 import AdminDashboard from './views/AdminDashboard';
 import { User, Event, Task, Incident, Notification, CampaignConfig } from './types';
-import { Home, Calendar as CalendarIcon, CheckSquare, AlertTriangle, X } from 'lucide-react';
+import { Home, Calendar as CalendarIcon, CheckSquare, AlertTriangle, X, Menu, Bell, Shield, LogOut } from 'lucide-react';
 import { db } from './firebase';
 import { collection, doc, setDoc, updateDoc, onSnapshot, query, addDoc, deleteDoc } from 'firebase/firestore';
 
+const candidatePortrait = '/src/assets/images/candidate_portrait_1784008576612.jpg';
+
 const defaultCampaignConfig: CampaignConfig = {
-  candidateName: 'John Doe',
-  candidatePicture: 'https://images.unsplash.com/photo-1560250097-0b93528c311a?w=400&h=400&fit=crop',
+  candidateName: '',
+  candidatePicture: candidatePortrait,
   partyLogo: '🗳️',
   adminPin: '1234',
-  campaignSlogan: 'A Better Future For All'
+  campaignSlogan: 'A Better Future For All',
+  candidateMessage: 'I want to express my deepest appreciation to every single one of you. Your dedication in the wards, your door-to-door engagements, and your resilience are the true lifeblood of our campaign. Thank you for standing strong with me!'
 };
 
 export default function App() {
-  const [user, setUser] = useState<User | null>(null);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [user, setUser] = useState<User | null>(() => {
+    const stored = localStorage.getItem('volunteer_user');
+    try {
+      return stored ? JSON.parse(stored) : null;
+    } catch {
+      return null;
+    }
+  });
+  const [isAdmin, setIsAdmin] = useState<boolean>(() => {
+    return localStorage.getItem('admin_session') === 'true';
+  });
   const [currentView, setCurrentView] = useState('dashboard');
   
   // Shared App State
@@ -31,6 +43,7 @@ export default function App() {
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [incidents, setIncidents] = useState<Incident[]>([]);
   const [showNotifications, setShowNotifications] = useState(false);
+  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
   // Load data from Firebase
   useEffect(() => {
@@ -44,7 +57,23 @@ export default function App() {
     });
 
     const unsubUsers = onSnapshot(collection(db, 'users'), (snapshot) => {
-      setUsers(snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as User)));
+      const loadedUsers = snapshot.docs.map(doc => ({ ...doc.data(), id: doc.id } as User));
+      setUsers(loadedUsers);
+      
+      // Update local volunteer profile state in real-time from Firestore updates
+      const stored = localStorage.getItem('volunteer_user');
+      if (stored) {
+        try {
+          const currentLocal = JSON.parse(stored) as User;
+          const updatedFromDb = loadedUsers.find(u => u.id === currentLocal.id || u.username === currentLocal.username);
+          if (updatedFromDb) {
+            setUser(updatedFromDb);
+            localStorage.setItem('volunteer_user', JSON.stringify(updatedFromDb));
+          }
+        } catch (e) {
+          console.error("Failed to parse stored user during sync:", e);
+        }
+      }
     });
 
     const unsubEvents = onSnapshot(collection(db, 'events'), (snapshot) => {
@@ -81,24 +110,34 @@ export default function App() {
 
   const handleRegister = async (newUser: Omit<User, 'id'>) => {
     const docRef = await addDoc(collection(db, 'users'), newUser);
-    setUser({ ...newUser, id: docRef.id } as User);
+    const userWithId = { ...newUser, id: docRef.id } as User;
+    setUser(userWithId);
+    localStorage.setItem('volunteer_user', JSON.stringify(userWithId));
   };
 
   const handleLogin = (username: string, password?: string) => {
     const existingUser = users.find(u => u.username === username && u.password === password);
     if (existingUser) {
       setUser(existingUser);
+      localStorage.setItem('volunteer_user', JSON.stringify(existingUser));
     } else {
       alert("Invalid username or password. Please try again.");
     }
   };
 
   const handleRSVP = async (id: string) => {
-    await updateDoc(doc(db, 'events', id), { rsvp: true });
+    const eventObj = events.find(e => e.id === id);
+    if (eventObj) {
+      await updateDoc(doc(db, 'events', id), { rsvp: !eventObj.rsvp });
+    }
   };
 
   const handleCompleteTask = async (id: string) => {
-    await updateDoc(doc(db, 'tasks', id), { status: 'Completed' });
+    const taskObj = tasks.find(t => t.id === id);
+    if (taskObj) {
+      const nextStatus = taskObj.status === 'Completed' ? 'Pending' : 'Completed';
+      await updateDoc(doc(db, 'tasks', id), { status: nextStatus });
+    }
   };
 
   const handleSubmitIncident = async (incidentData: Omit<Incident, 'id' | 'date'>) => {
@@ -119,11 +158,16 @@ export default function App() {
   };
 
   // Admin Handlers
-  const handleAdminLogin = () => setIsAdmin(true);
+  const handleAdminLogin = () => {
+    setIsAdmin(true);
+    localStorage.setItem('admin_session', 'true');
+  };
   
   const handleLogout = () => {
     setUser(null);
     setIsAdmin(false);
+    localStorage.removeItem('volunteer_user');
+    localStorage.removeItem('admin_session');
   };
 
   const handleAddNotification = async (n: Omit<Notification, 'id'>) => {
@@ -138,6 +182,13 @@ export default function App() {
 
   const handleAddEvent = async (e: Omit<Event, 'id'>) => {
     await addDoc(collection(db, 'events'), e);
+    await addDoc(collection(db, 'notifications'), {
+      title: `New Event: ${e.title}`,
+      message: `A campaign ${e.type.toLowerCase()} has been scheduled on ${e.date} at ${e.location}. RSVP now!`,
+      date: new Date().toISOString(),
+      read: false,
+      type: 'Schedule'
+    });
   };
   const handleUpdateEvent = async (id: string, updatedFields: Partial<Event>) => {
     await updateDoc(doc(db, 'events', id), updatedFields);
@@ -148,6 +199,21 @@ export default function App() {
 
   const handleAddTask = async (t: Omit<Task, 'id'>) => {
     await addDoc(collection(db, 'tasks'), t);
+    
+    let audienceStr = '';
+    if (t.assignedToType === 'All') {
+      audienceStr = 'all volunteers';
+    } else {
+      audienceStr = `volunteers in ${t.assignedToType}: ${t.assignedTo}`;
+    }
+
+    await addDoc(collection(db, 'notifications'), {
+      title: `New Task: ${t.title}`,
+      message: `New task assigned to ${audienceStr}. Task type: ${t.type}. Due date: ${t.dueDate}.`,
+      date: new Date().toISOString(),
+      read: false,
+      type: 'Message'
+    });
   };
 
   const handleUpdateTask = async (id: string, updatedFields: Partial<Task>) => {
@@ -210,8 +276,8 @@ export default function App() {
   // If not logged in and not admin, show Auth screen
   if (!user) {
     return (
-      <div className="min-h-screen bg-gray-900 flex justify-center items-center lg:py-8">
-        <div className="w-full max-w-md bg-white min-h-screen lg:min-h-[850px] lg:rounded-[2.5rem] overflow-hidden shadow-2xl relative border-4 border-black">
+      <div className="min-h-screen bg-gray-50 flex justify-center items-center p-4">
+        <div className="w-full max-w-md bg-white rounded-2xl overflow-hidden shadow-xl border border-gray-100">
           <Auth onRegister={handleRegister} onLogin={handleLogin} onAdminLogin={handleAdminLogin} campaignConfig={campaignConfig} />
         </div>
       </div>
@@ -227,9 +293,8 @@ export default function App() {
   ];
 
   return (
-    <div className="min-h-screen bg-gray-900 flex justify-center items-center lg:py-8">
-      {/* Mobile Device Simulator Container */}
-      <div className="w-full max-w-md bg-white min-h-screen lg:min-h-[850px] lg:rounded-[3rem] overflow-hidden shadow-2xl relative border-8 border-black flex flex-col">
+    <div className="min-h-screen bg-gray-100 flex justify-center items-center">
+      <div className="w-full bg-white min-h-screen overflow-hidden relative flex flex-col">
         
         {/* Main Content Area */}
         <div className="flex-1 overflow-hidden relative">
@@ -238,19 +303,22 @@ export default function App() {
               user={user} 
               tasks={userTasks} 
               notifications={notifications} 
+              events={events}
+              campaignConfig={campaignConfig}
               onNavigate={setCurrentView} 
               setShowNotifications={setShowNotifications} 
               onLogout={handleLogout}
+              onOpenDrawer={() => setIsDrawerOpen(true)}
             />
           )}
           {currentView === 'events' && (
-            <Events events={events} onRSVP={handleRSVP} />
+            <Events events={events} onRSVP={handleRSVP} onOpenDrawer={() => setIsDrawerOpen(true)} />
           )}
           {currentView === 'tasks' && (
-            <Tasks tasks={userTasks} onComplete={handleCompleteTask} />
+            <Tasks tasks={userTasks} onComplete={handleCompleteTask} onOpenDrawer={() => setIsDrawerOpen(true)} />
           )}
           {currentView === 'incidents' && (
-            <Incidents onSubmit={handleSubmitIncident} />
+            <Incidents onSubmit={handleSubmitIncident} onOpenDrawer={() => setIsDrawerOpen(true)} />
           )}
 
           {/* Notifications Modal Overlay */}
@@ -281,7 +349,7 @@ export default function App() {
         </div>
 
         {/* Bottom Navigation Bar */}
-        <div className="bg-white border-t border-gray-200 px-6 py-4 flex justify-between items-center z-40 absolute bottom-0 w-full pb-safe">
+        <div className="bg-white border-t border-gray-200 px-6 py-4 flex justify-around items-center z-40 fixed bottom-0 w-full pb-safe">
           {navItems.map((item) => {
             const Icon = item.icon;
             const isActive = currentView === item.id;
@@ -298,6 +366,162 @@ export default function App() {
               </button>
             );
           })}
+        </div>
+
+        {/* Sliding Navigation Drawer Backdrop */}
+        {isDrawerOpen && (
+          <div 
+            className="absolute inset-0 bg-black/60 backdrop-blur-sm z-50 transition-opacity duration-300"
+            onClick={() => setIsDrawerOpen(false)}
+          />
+        )}
+
+        {/* Sliding Navigation Drawer Panel */}
+        <div className={`absolute top-0 left-0 h-full w-[290px] bg-slate-900 text-white shadow-2xl z-50 flex flex-col justify-between transition-transform duration-300 ease-out transform ${
+          isDrawerOpen ? 'translate-x-0' : '-translate-x-full'
+        }`}>
+          <div className="flex flex-col flex-1 overflow-y-auto">
+            
+            {/* Drawer Header with Campaign Branding */}
+            <div className="p-6 bg-slate-800/40 border-b border-slate-800 relative">
+              <button 
+                onClick={() => setIsDrawerOpen(false)}
+                className="absolute top-4 right-4 p-1.5 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition-colors"
+                title="Close menu"
+              >
+                <X size={18} />
+              </button>
+              
+              <div className="flex items-center gap-3 mt-2">
+                {campaignConfig.candidatePicture ? (
+                  <img 
+                    src={campaignConfig.candidatePicture} 
+                    alt={campaignConfig.candidateName} 
+                    className="w-12 h-12 rounded-full object-cover border-2 border-blue-500 shadow-md"
+                    referrerPolicy="no-referrer"
+                  />
+                ) : (
+                  <div className="w-12 h-12 rounded-full bg-blue-600 flex items-center justify-center text-xl font-bold">
+                    {campaignConfig.partyLogo || '🗳️'}
+                  </div>
+                )}
+                <div>
+                  <h3 className="font-bold text-sm text-slate-100">{campaignConfig.candidateName}</h3>
+                  <p className="text-[10px] text-blue-400 font-semibold uppercase tracking-wider">
+                    {campaignConfig.partyLogo} Campaign Team
+                  </p>
+                </div>
+              </div>
+              
+              <p className="text-xs italic text-slate-400 mt-3 font-medium">
+                "{campaignConfig.campaignSlogan}"
+              </p>
+            </div>
+
+            {/* Active Volunteer Profile Header */}
+            <div className="px-6 py-4 bg-slate-950/40 border-b border-slate-800/60">
+              <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-1.5">Active Volunteer</p>
+              <h4 className="font-bold text-sm text-slate-100 truncate">{user.fullName}</h4>
+              <div className="flex items-center gap-1.5 mt-1">
+                <span className="inline-block px-1.5 py-0.5 bg-blue-500/10 text-blue-400 text-[9px] font-mono font-bold rounded">
+                  ID: {user.digitalId}
+                </span>
+              </div>
+              <p className="text-[10px] text-slate-400 mt-1.5">
+                📍 {user.lga} LGA • {user.ward} Ward
+              </p>
+            </div>
+
+            {/* Drawer Navigation Links */}
+            <div className="p-4 space-y-1">
+              <p className="px-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Navigation</p>
+              {[
+                { id: 'dashboard', label: 'Home Portal', icon: Home, color: 'text-blue-500' },
+                { id: 'events', label: 'Events & Rallies', icon: CalendarIcon, color: 'text-emerald-500' },
+                { id: 'tasks', label: 'Assigned Tasks', icon: CheckSquare, color: 'text-purple-500' },
+                { id: 'incidents', label: 'Report Incident', icon: AlertTriangle, color: 'text-red-500' },
+              ].map((item) => {
+                const Icon = item.icon;
+                const isActive = currentView === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => {
+                      setCurrentView(item.id);
+                      setIsDrawerOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-xs font-bold transition-all ${
+                      isActive 
+                        ? 'bg-blue-600 text-white shadow-md shadow-blue-900/30' 
+                        : 'text-slate-300 hover:text-white hover:bg-slate-800/60'
+                    }`}
+                  >
+                    <Icon size={18} className={isActive ? 'text-white' : item.color} />
+                    <span>{item.label}</span>
+                  </button>
+                );
+              })}
+              
+              <div className="pt-4 border-t border-slate-800/50 mt-4 space-y-1">
+                <p className="px-2 text-[10px] font-bold text-slate-500 uppercase tracking-wider mb-2">Actions</p>
+                
+                {/* Shortcut to Notifications */}
+                <button
+                  onClick={() => {
+                    setIsDrawerOpen(false);
+                    setShowNotifications(true);
+                  }}
+                  className="w-full flex items-center justify-between px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all"
+                >
+                  <div className="flex items-center gap-3.5">
+                    <Bell size={18} className="text-amber-500" />
+                    <span>Notifications</span>
+                  </div>
+                  {notifications.filter(n => !n.read).length > 0 && (
+                    <span className="px-1.5 py-0.5 bg-red-500 text-white text-[9px] font-bold rounded-full font-mono">
+                      {notifications.filter(n => !n.read).length}
+                    </span>
+                  )}
+                </button>
+
+                {/* Pin verified Admin Command dashboard */}
+                <button
+                  onClick={() => {
+                    setIsDrawerOpen(false);
+                    const pin = prompt('Enter Admin Pin to access command dashboard:');
+                    if (pin === campaignConfig.adminPin) {
+                      setIsAdmin(true);
+                      localStorage.setItem('admin_session', 'true');
+                    } else if (pin !== null) {
+                      alert('Incorrect Pin');
+                    }
+                  }}
+                  className="w-full flex items-center gap-3.5 px-3 py-2.5 rounded-xl text-xs font-bold text-slate-300 hover:text-white hover:bg-slate-800/60 transition-all"
+                >
+                  <Shield size={18} className="text-indigo-400" />
+                  <span>Admin command center</span>
+                </button>
+              </div>
+            </div>
+
+          </div>
+
+          {/* Drawer Footer controls */}
+          <div className="p-4 border-t border-slate-800 bg-slate-950/20 flex flex-col gap-3">
+            <button 
+              onClick={() => {
+                setIsDrawerOpen(false);
+                handleLogout();
+              }}
+              className="w-full flex items-center justify-center gap-2 py-2.5 px-4 bg-red-600/10 hover:bg-red-600/25 text-red-400 hover:text-red-300 rounded-xl text-xs font-bold transition-all"
+            >
+              <LogOut size={16} />
+              <span>Logout Volunteer</span>
+            </button>
+            <div className="text-[9px] text-slate-500 font-semibold text-center leading-normal">
+              🛡️ Command Network v1.2 <br /> Secured by Firestore DB
+            </div>
+          </div>
         </div>
 
       </div>

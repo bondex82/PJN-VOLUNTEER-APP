@@ -1,18 +1,28 @@
 import React from 'react';
 import { Task } from '../types';
-import { CheckSquare, Clock, FileText, CheckCircle2 } from 'lucide-react';
+import { CheckSquare, Clock, FileText, CheckCircle2, Menu } from 'lucide-react';
 
 interface TasksProps {
   tasks: Task[];
   onComplete: (id: string) => void;
+  onOpenDrawer: () => void;
 }
 
-export default function Tasks({ tasks, onComplete }: TasksProps) {
+export default function Tasks({ tasks, onComplete, onOpenDrawer }: TasksProps) {
   return (
     <div className="flex flex-col h-full bg-gray-50 overflow-y-auto pb-24">
-      <div className="bg-white px-6 py-6 shadow-sm border-b border-gray-100 sticky top-0 z-10">
-        <h1 className="text-2xl font-bold text-gray-900">Assigned Tasks</h1>
-        <p className="text-gray-500 text-sm mt-1">Manage your responsibilities and submit reports.</p>
+      <div className="bg-white px-6 py-5 shadow-sm border-b border-gray-100 sticky top-0 z-10 flex items-center gap-3">
+        <button 
+          onClick={onOpenDrawer} 
+          className="p-2 hover:bg-gray-100 text-gray-600 rounded-xl transition-all active:scale-95"
+          aria-label="Open menu"
+        >
+          <Menu size={24} />
+        </button>
+        <div>
+          <h1 className="text-xl font-bold text-gray-900 leading-none">Assigned Tasks</h1>
+          <p className="text-gray-500 text-xs mt-1">Manage your campaign duties.</p>
+        </div>
       </div>
 
       <div className="p-6 space-y-4">
@@ -41,13 +51,22 @@ export default function Tasks({ tasks, onComplete }: TasksProps) {
                 Due: {new Date(task.dueDate).toLocaleDateString()}
               </div>
               
-              {task.status !== 'Completed' && (
+              {task.status !== 'Completed' ? (
                 <button 
                   onClick={() => onComplete(task.id)}
-                  className="flex items-center px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors"
+                  className="flex items-center px-4 py-2 bg-blue-600 text-white text-sm font-semibold rounded-lg hover:bg-blue-700 transition-colors active:scale-[0.98]"
                 >
                   <CheckSquare size={16} className="mr-2" />
                   Mark Done
+                </button>
+              ) : (
+                <button 
+                  onClick={() => onComplete(task.id)}
+                  className="flex items-center px-4 py-2 bg-emerald-50 text-emerald-700 text-sm font-semibold rounded-lg hover:bg-red-50 hover:text-red-700 border border-emerald-100 hover:border-red-100 transition-colors active:scale-[0.98] group"
+                >
+                  <CheckSquare size={16} className="mr-2" />
+                  <span className="group-hover:hidden">Completed</span>
+                  <span className="hidden group-hover:inline">Reopen Task</span>
                 </button>
               )}
             </div>

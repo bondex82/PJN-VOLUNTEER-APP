@@ -19,6 +19,7 @@ export type CampaignConfig = {
   partyLogo: string;
   adminPin: string;
   campaignSlogan: string;
+  candidateMessage?: string;
 };
 
 export type Event = {

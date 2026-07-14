@@ -1,18 +1,28 @@
 import React from 'react';
 import { Event } from '../types';
-import { Calendar, MapPin, Clock, Users } from 'lucide-react';
+import { Calendar, MapPin, Clock, Users, Menu, CheckCircle2 } from 'lucide-react';
 
 interface EventsProps {
   events: Event[];
   onRSVP: (id: string) => void;
+  onOpenDrawer: () => void;
 }
 
-export default function Events({ events, onRSVP }: EventsProps) {
+export default function Events({ events, onRSVP, onOpenDrawer }: EventsProps) {
   return (
     <div className="flex flex-col h-full bg-gray-50 overflow-y-auto pb-24">
-      <div className="bg-white px-6 py-6 shadow-sm border-b border-gray-100 sticky top-0 z-10">
-        <h1 className="text-2xl font-bold text-gray-900">Events & Rallies</h1>
-        <p className="text-gray-500 text-sm mt-1">Discover and RSVP to upcoming campaign activities.</p>
+      <div className="bg-white px-6 py-5 shadow-sm border-b border-gray-100 sticky top-0 z-10 flex items-center gap-3">
+        <button 
+          onClick={onOpenDrawer} 
+          className="p-2 hover:bg-gray-100 text-gray-600 rounded-xl transition-all active:scale-95"
+          aria-label="Open menu"
+        >
+          <Menu size={24} />
+        </button>
+        <div>
+          <h1 className="text-xl font-bold text-gray-900 leading-none">Events & Rallies</h1>
+          <p className="text-gray-500 text-xs mt-1">Discover and RSVP to activities.</p>
+        </div>
       </div>
 
       <div className="p-6 space-y-4">
@@ -51,16 +61,17 @@ export default function Events({ events, onRSVP }: EventsProps) {
             {!event.rsvp ? (
               <button 
                 onClick={() => onRSVP(event.id)}
-                className="w-full py-3 bg-blue-50 text-blue-700 font-bold rounded-xl hover:bg-blue-100 transition-colors"
+                className="w-full py-3 bg-blue-50 text-blue-700 font-bold rounded-xl hover:bg-blue-100 transition-colors active:scale-[0.98]"
               >
                 RSVP Now
               </button>
             ) : (
               <button 
-                disabled
-                className="w-full py-3 bg-gray-50 text-gray-400 font-bold rounded-xl cursor-not-allowed border border-gray-200"
+                onClick={() => onRSVP(event.id)}
+                className="w-full py-3 bg-emerald-50 text-emerald-700 font-bold rounded-xl hover:bg-red-50 hover:text-red-700 border border-emerald-100 hover:border-red-100 transition-colors active:scale-[0.98] group"
               >
-                Confirmed
+                <span className="group-hover:hidden">Confirmed</span>
+                <span className="hidden group-hover:inline">Cancel RSVP</span>
               </button>
             )}
           </div>
@@ -69,6 +80,3 @@ export default function Events({ events, onRSVP }: EventsProps) {
     </div>
   );
 }
-
-// Temporary inline import for check circle to avoid breaking the file
-import { CheckCircle2 } from 'lucide-react';
